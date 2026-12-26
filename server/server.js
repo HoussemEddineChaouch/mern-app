@@ -6,7 +6,7 @@ require("dotenv").config();
 const port = process.env.PORT || 9000;
 app.use(cors());
 app.use(express.json());
-app.use(require("./routes/record"));
+app.use("/api", require("./routes/record"));
 app.get("/", function (req, res) {
   res.send("App is running");
 });
