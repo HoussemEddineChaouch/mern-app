@@ -9,7 +9,8 @@ Ce projet est une application full-stack qui consiste en un client React et un s
 - [Configuration de Docker](#configuration-de-docker)
 - [Images Docker](#images-docker)
 - [Docker Compose](#docker-compose)
-- [Comment Exécuter le Projet](#comment-executer-le-projet)
+- [Comment Exécuter le Projet](#comment-exécuter-le-projet)
+- [TP3 : CI Docker avec Jenkins](#tp3--ci-docker-avec-jenkins)
 
 ## Technologies Utilisées
 - **Frontend** : React
@@ -54,3 +55,66 @@ Docker Compose est utilisé pour gérer les différents services de l'applicatio
 
 5. Accédez au client à [http://localhost:3000](http://localhost:3000).
 
+---
+
+## TP3 : CI Docker avec Jenkins
+
+**Étudiant :** Houssem Eddine Chaouch
+
+Cette partie couvre Jenkins uniquement, selon la consigne du professeur.
+
+### Objectif
+
+Construire les images `server` et `client`, les scanner avec Trivy, les publier sur Docker Hub et ne reconstruire que le composant modifié.
+
+- Pipeline : [`Jenkinsfile`](Jenkinsfile)
+- Images : [`mern-server`](https://hub.docker.com/r/houssemeddchaouch/mern-server) et [`mern-client`](https://hub.docker.com/r/houssemeddchaouch/mern-client)
+
+### Configuration
+
+- Jenkins : image `salahgo/jenkins:dind`
+- Dépôt : GitHub (à la place de GitLab), accès par clé SSH en lecture seule
+- Credentials : `gitlab_ssh` (clé SSH GitHub) et `dockerhub` (token)
+- Sous Docker Desktop, `docker.sock` appartient à `root:root`. L'utilisateur `jenkins` a été ajouté au groupe `root` pour le TP. Ce réglage donne un contrôle complet sur Docker et doit être retiré ensuite.
+
+### Exécutions
+
+| Build | Résultat | Ce qu'il montre |
+|---|---|---|
+| #1 | Succès | Construction, scan et publication des deux images |
+| #2 | Succès | Seul `server` est reconstruit, `client` est ignoré |
+| #3 | Échec voulu | `--severity HIGH,CRITICAL --exit-code 1` bloque le push |
+| #4 | Succès | Retour à la configuration normale |
+
+### Vulnérabilités
+
+| Image | CRITICAL | HIGH | MEDIUM | LOW | Total |
+|---|---|---|---|---|---|
+| server (avant) | 2 | 29 | 21 | 5 | 57 |
+| server (après) | 2 | 26 | 15 | 2 | 45 |
+| client | 5 | 157 | 135 | 23 | 320 |
+
+**Correction appliquée :** ajout de `RUN apk upgrade --no-cache` dans `server/Dockerfile`, qui met à jour les paquets Alpine. Les vulnérabilités restantes du `server` n'ont pas été traitées.
+
+Rapports : [server](livrables/trivy_server.txt), [client](livrables/trivy_client.txt), [server après correction](livrables/apres/trivy_server.txt).
+
+### Captures
+
+#### Build #1
+![Build 1](livrables/captures/01-jenkins-build1.png)
+
+#### Docker Hub
+![Tags server](livrables/captures/02-dockerhub-server.png)
+![Tags client](livrables/captures/02-dockerhub-client.png)
+
+#### Scan Trivy
+![Trivy](livrables/captures/03-trivy.png)
+
+#### Build sélectif
+![Build 2](livrables/captures/04-build2-server-only.jpg)
+
+#### Push bloqué
+![Build 3](livrables/captures/05-push-bloque.jpg)
+
+#### Retour au succès
+![Build 4](livrables/captures/06-build4-success.jpg)
